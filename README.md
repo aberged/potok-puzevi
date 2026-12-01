@@ -149,6 +149,10 @@ Traka u donjem levom uglu otvara druge igrače u novom tabu. Dugme **Reset** bri
 | [src/i18n.ts](src/i18n.ts) | reči: srpski je referenca, ćirilica se računa, engleski je poseban rečnik |
 | [src/potok.ts](src/potok.ts), [src/potok-dev.ts](src/potok-dev.ts), [vite.config.ts](vite.config.ts) | iz šablona, bez izmena |
 
+## Logo
+
+[logo/puzevi-logo.svg](logo/puzevi-logo.svg) je znak aplikacije: puž sa crvenom kućicom na ostrvu iznad potoka, a od njega isprekidana putanja hica do eksplozije na padini. Boje su iste kao u aplikaciji. [logo/puzevi-avatar-512.png](logo/puzevi-avatar-512.png) i [logo/puzevi-avatar-1024.png](logo/puzevi-avatar-1024.png) su za avatar grupe u Potoku. Podloga je preko celog kvadrata, pa se dobro vidi i kad Potok iseče sliku u krug.
+
 ## Licenca
 
 MIT, vidi [LICENSE](LICENSE). Ikonice su iz Heroicons-a, vidi [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
