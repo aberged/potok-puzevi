@@ -15,7 +15,7 @@ import { askResign, openHelp, playAgain, showLobby } from '../store/actions';
 import { unsent } from '../store/live';
 import { state } from '../store/state';
 import { ui } from '../words';
-import { button, iconButton, notice, playerName, snailIcon } from './common';
+import { button, iconButton, notice, playerName, presenceDot, snailIcon } from './common';
 import { icon, type IconName } from './icons';
 
 const WEAPON_WORDS = ['weaponRocket', 'weaponGrenade', 'weaponDynamite', 'weaponTeleport', 'weaponSkip'] as const;
@@ -33,6 +33,7 @@ function teams(game: Game) {
       return html`<li class="pz-team ${upTeam === seat && game.phase === 'playing' ? 'pz-team-up' : ''} ${gone ? 'pz-team-gone' : ''}" id="team-${seat}">
         ${snailIcon(seat)}
         <span class="pz-team-name">${playerName(game, seat)}</span>
+        ${presenceDot(game.players[seat].id)}
         <span class="pz-team-bar" aria-hidden="true"
           >${gone ? nothing : html`<span style="width:${Math.round((hp / full) * 100)}%;background:${TEAM_COLORS[seat]}"></span>`}</span
         >
@@ -153,6 +154,18 @@ function controls(game: Game) {
   </section>`;
 }
 
+/** The player of the turn has left the app: the others learn when the turn may be skipped. */
+function awayNotice(game: Game) {
+  const t = ui.t;
+  const turn = game.turn;
+  const player = turn ? game.players[turn.team] : undefined;
+  if (!state.room || game.phase !== 'playing' || !player || player.id === state.me?.id || player.id in state.present) return nothing;
+  const hud = state.hud?.g === game.g ? state.hud : null;
+  const seconds = hud?.skipIn ?? null;
+  const when = seconds !== null && seconds > 0 ? t('skipIn', { n: seconds }) : t('skipSoon');
+  return notice(`${t('awayTurn', { name: playerName(game, turn!.team) })} ${when}`, 'warning', 'away');
+}
+
 export function gameView(game: Game) {
   const t = ui.t;
   const me = state.me?.id ?? null;
@@ -171,6 +184,7 @@ export function gameView(game: Game) {
       ${overlay(game)}
     </div>
     ${abandoned(game, state.now) ? notice(t('abandonedHint'), 'warning', 'abandoned') : nothing}
+    ${awayNotice(game)}
     ${hud?.live ? controls(game) : seatOf(game, me) === null && game.phase === 'playing' ? html`<p class="pz-hint pz-center" id="spectating">${icon('eye', 'size-4')} ${t('spectating')}</p>` : nothing}
     ${import.meta.env.DEV && hud ? html`<p class="pz-hint pz-center" id="dev-hash">dev · turn hash ${hud.hash}</p>` : nothing}
     <div class="pz-actions pz-actions-start" id="game-actions">${actions}</div>

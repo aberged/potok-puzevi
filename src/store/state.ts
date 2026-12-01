@@ -33,6 +33,8 @@ export type Hud = {
   behind: boolean;
   /** Dev only: the hash of the world on screen at the start of its turn. */
   hash: string;
+  /** Seconds until the turn in play may be skipped, by this device's clock; null when not known. */
+  skipIn: number | null;
   teleportTarget: boolean;
 };
 
@@ -57,6 +59,10 @@ export type State = {
   toast: { text: string; kind: 'ok' | 'error' } | null;
   now: number;
   hud: Hud | null;
+  /** The viewer is in the app's live room (store/room.ts). */
+  room: boolean;
+  /** Who has the app open, profile id -> username, as the live room says. */
+  present: Record<number, string>;
 };
 
 export const state: State = {
@@ -75,6 +81,8 @@ export const state: State = {
   toast: null,
   now: Date.now(),
   hud: null,
+  room: false,
+  present: {},
 };
 
 let draw: () => void = () => {};

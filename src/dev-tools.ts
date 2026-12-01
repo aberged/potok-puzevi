@@ -16,8 +16,12 @@ import './dev-theme.css';
 // URL parameters:
 // - `?igrac=ana`, `marko` or `jelena` plays that member (the default is the
 //   mock's dev-user);
-// - `?lag=400` delays every delivery by up to that many ms, out of order;
-// - `?drop=0.2` writes a value but loses the answer, as a call that timed out;
+// - `?lag=400` delays every delivery by up to that many ms, out of order, the
+//   live room's messages too;
+// - `?drop=0.2` writes a value but loses the answer, as a call that timed out,
+//   and loses that share of the live room's messages;
+// - `?bezsobe=1` plays a Potok without the live room (no `joinLive`), as an
+//   older one: the game runs on the pieces alone;
 // - `?seed=demo` writes a few tables, once (Reset starts over);
 // - `?provera=1` replays the golden game of src/sim/golden.ts and logs its
 //   hash, to compare engines (Chrome, Safari, Firefox).
@@ -25,7 +29,7 @@ import './dev-theme.css';
 import { GOLDEN, goldenGame } from './sim/golden';
 import { hashWorld } from './sim/world';
 import { state } from './store/state';
-import type { PotokListedValue, PotokSdk, PotokValue } from './potok';
+import type { PotokListedValue, PotokLiveMessage, PotokSdk, PotokValue } from './potok';
 
 const VALUES_KEY = 'potok-dev:values';
 const SEEDED_KEY = 'pz-dev:seeded';
@@ -180,6 +184,23 @@ export function installDevPlayers() {
     if (lag) await sleep(Math.random() * lag);
     return { ok: true, value };
   }) as PotokSdk['insertValue'];
+
+  if (params.get('bezsobe') === '1') {
+    const room = sdk as Partial<PotokSdk>;
+    delete room.joinLive;
+    delete room.leaveLive;
+    delete room.broadcast;
+    delete room.onBroadcast;
+    delete room.onPresence;
+  } else {
+    // The live room is the mock's own (BroadcastChannel); here it only gets late and loses messages.
+    const onBroadcast = sdk.onBroadcast.bind(sdk);
+    sdk.onBroadcast = ((listener: (message: PotokLiveMessage) => void) =>
+      onBroadcast((message) => {
+        if (drop && Math.random() < drop) return;
+        setTimeout(() => listener(message), lag ? Math.random() * lag : 0);
+      })) as PotokSdk['onBroadcast'];
+  }
 
   sdk.onNewValue = ((listener: (value: PotokValue) => void, options: { scope?: 'group' } = {}) => {
     listeners.set(listener, options.scope === 'group');

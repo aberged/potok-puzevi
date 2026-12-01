@@ -1537,3 +1537,27 @@ body {
 .pz-help p + ul {
   margin-top: 10px;
 }
+
+/* Who has the app open (Potok's live room) */
+
+.pz-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--pz-faint);
+  opacity: 0.5;
+}
+.pz-dot-on {
+  background: var(--pz-good);
+  opacity: 1;
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--pz-good) 25%, transparent);
+}
+.pz-present {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pz-soft-ink);
+  font-size: 13px;
+}

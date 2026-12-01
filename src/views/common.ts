@@ -87,6 +87,18 @@ export function snailIcon(team: number | null, className = 'pz-snail-icon'): Tem
   </svg>`;
 }
 
+/** A dot that says whether someone has the app open; nothing where Potok has no live room. */
+export function presenceDot(id: number): TemplateResult | typeof nothing {
+  if (!state.room) return nothing;
+  const here = id in state.present;
+  return html`<span
+    class="pz-dot ${here ? 'pz-dot-on' : ''}"
+    role="img"
+    aria-label=${ui.t(here ? 'present' : 'away')}
+    title=${ui.t(here ? 'present' : 'away')}
+  ></span>`;
+}
+
 // --- Games in words ---
 
 export function playerName(game: Game, seat: number): string {

@@ -6,7 +6,7 @@
 // from the data.
 
 import type { PotokData, PotokListedValue, PotokValue } from '../potok';
-import { MAX_DATA } from '../sim/input';
+import { MAX_DATA, MAX_TICKS } from '../sim/input';
 
 export const MIN_SEATS = 2;
 export const MAX_SEATS = 4;
@@ -15,6 +15,13 @@ export const MAX_TURNS = 2_000;
 /** A turn is sent in pieces of about 3 s, so 45 s take some 16. */
 export const MAX_PIECES = 60;
 
+/**
+ * The rules a table is played by. 1: a turn may be skipped once its time is
+ * up. 2 (new tables): also once its player has sent no piece for 20 s.
+ */
+export type RulesVersion = 1 | 2;
+export const RULES: RulesVersion = 2;
+
 export type OpenMsg = {
   t: 'open';
   g: string;
@@ -22,6 +29,8 @@ export type OpenMsg = {
   seats: number;
   /** The author's profile id, so `match: {p}` finds a player's games. */
   p: number;
+  /** The rules; tables from before it had none, and play by 1. */
+  r: RulesVersion;
 };
 export type JoinMsg = { t: 'join'; g: string; p: number };
 export type LeaveMsg = { t: 'leave'; g: string };
@@ -64,9 +73,12 @@ export function parseData(data: unknown): Msg | null {
   if (typeof g !== 'string' || !GAME_ID.test(g)) return null;
 
   switch (data.t) {
-    case 'open':
+    case 'open': {
       if (!isInt(data.seats, MIN_SEATS, MAX_SEATS) || !isInt(data.p, 1, MAX_ID)) return null;
-      return { t: 'open', g, seats: data.seats, p: data.p };
+      const r = data.r ?? 1;
+      if (r !== 1 && r !== 2) return null;
+      return { t: 'open', g, seats: data.seats, p: data.p, r };
+    }
     case 'join':
       if (!isInt(data.p, 1, MAX_ID)) return null;
       return { t: 'join', g, p: data.p };
@@ -88,6 +100,24 @@ export function parseData(data: unknown): Msg | null {
     default:
       return null;
   }
+}
+
+/**
+ * A message of the live room (`window.potok.broadcast`), never stored: ticks
+ * of turn `n` from tick `s` on, in the input's tokens (`d`), sent by the
+ * player of the turn every tenth of a second so the others see it at once.
+ * The stored pieces stay the record; these only come sooner.
+ */
+export type LiveMsg = { g: string; n: number; s: number; d: string };
+
+/** A live message, or null if it is not one. */
+export function parseLive(data: unknown): LiveMsg | null {
+  if (!isObject(data) || data.v !== 1 || data.t !== 'live') return null;
+  const { g, n, s, d } = data;
+  if (typeof g !== 'string' || !GAME_ID.test(g)) return null;
+  if (!isInt(n, 0, MAX_TURNS) || !isInt(s, 0, MAX_TICKS)) return null;
+  if (typeof d !== 'string' || d.length === 0 || d.length > MAX_DATA || !INPUT.test(d)) return null;
+  return { g, n, s, d };
 }
 
 /** The entry of a value, or null if the value is not one of the app's messages. */

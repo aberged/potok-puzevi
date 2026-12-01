@@ -5,8 +5,12 @@
 // - The viewer's own turn is played live: every tick takes the buttons held,
 //   records them, and moves the view. Every 3 s, and at the shot, the record
 //   so far goes out as a piece (store/live.ts); the last piece has `end`.
-// - Anyone else's turn plays back from its pieces as they arrive, a few
-//   seconds behind, and faster when it falls far behind.
+//   Every tenth of a second the same ticks go to the app's live room too
+//   (store/room.ts), never stored, so the others see them at once.
+// - Anyone else's turn plays back tick by tick (game/ticklog.ts): from the
+//   live room as it comes, a few ticks behind, and from the pieces, which
+//   are the record and fill in whatever the room missed. Without the room,
+//   the pieces alone, about 3 s behind.
 // - Then the view settles, the turn closes with what the fold says (who
 //   leaves), and the next turn starts. A view more than two turns behind,
 //   or on a turn the game no longer has, jumps to the turn in play.
@@ -16,26 +20,44 @@
 
 import { CHARGE_TICKS, FUSE_MAX, FUSE_MIN, RETREAT_TICKS, TICKS_PER_SECOND, TURN_TICKS } from '../sim/config';
 import { FP } from '../sim/fixed';
-import { append, encode, type Token } from '../sim/input';
+import { append, encode, tickCount, type Token } from '../sim/input';
 import { piecesTokens } from '../sim/replay';
 import { applyChoice, closeTurn, endInput, playTokens, settleStep, stepTick } from '../sim/turn';
 import { hashWorld, teamHp, TELEPORT, type SimEvent, type World } from '../sim/world';
-import { seatOf, worldAt, type Game } from '../model/table';
-import { simCache } from '../store/data';
+import { seatOf, skipDeadline, worldAt, type Game } from '../model/table';
+import { simCache, timeOf } from '../store/data';
 import { pendingPieces, queuePiece } from '../store/live';
+import { onLive, recentLive, sendLive } from '../store/room';
 import { state, update, type Hud } from '../store/state';
 import { personName } from '../views/names';
 import { Camera } from './camera';
 import { Controls, type Choice } from './controls';
 import { Renderer } from './renderer';
+import { TickLog } from './ticklog';
 
 const STEP_MS = 1000 / TICKS_PER_SECOND;
 /** A piece of the viewer's turn goes out every 3 s. */
 const PIECE_TICKS = 3 * TICKS_PER_SECOND;
+/** And a live message every tenth of a second. */
+const LIVE_TICKS = 6;
+/** Playback of a turn starts once this many ticks wait, so an uneven stream plays evenly. */
+const START_BUFFER = 9;
 
 type Stage = 'input' | 'settle' | 'closing' | 'over';
 
-type Recorder = { n: number; k: number; tokens: Token[]; ticks: number; cutAtShot: boolean; ended: boolean };
+type Recorder = {
+  n: number;
+  /** The next piece's number, its tokens so far and their ticks. */
+  k: number;
+  tokens: Token[];
+  ticks: number;
+  cutAtShot: boolean;
+  ended: boolean;
+  /** Ticks of the turn so far, and the live message on its way: from which tick, and its tokens. */
+  total: number;
+  liveFrom: number;
+  liveTokens: Token[];
+};
 
 export class GameScreen {
   readonly g: string;
@@ -55,11 +77,14 @@ export class GameScreen {
   private events: SimEvent[] = [];
   private turnSig = '';
   private stage: Stage = 'input';
-  /** Watching: the tokens of the turn taken in so far, and where the playback is. */
-  private tokens: Token[] = [];
-  private cursor = 0;
-  private used = 0;
-  private piecesTaken = 0;
+  /** Watching: the ticks of the turn known so far, and how many are played. */
+  private log = new TickLog();
+  private played = 0;
+  /** The number of the turn on screen. */
+  private turnN = -1;
+  /** Live messages of turns the screen has not reached yet, by turn. */
+  private backlog = new Map<number, { s: number; d: string }[]>();
+  private unlive: () => void;
   private settleTicks = 0;
   private recorder: Recorder | null = null;
   private target: [number, number] | null = null;
@@ -85,6 +110,9 @@ export class GameScreen {
       },
       { signal },
     );
+    this.unlive = onLive((msg, from) => this.takeLive(msg, from));
+    // What the room sent of the turn in play before this screen opened.
+    for (const { msg, from } of recentLive(g)) this.takeLive(msg, from);
     const resize = new ResizeObserver(() => this.resize());
     resize.observe(host);
     signal.addEventListener('abort', () => resize.disconnect());
@@ -95,6 +123,7 @@ export class GameScreen {
   destroy() {
     // What was played of the viewer's turn goes out, so it is not lost.
     if (this.recorder && !this.recorder.ended) this.cut(false);
+    this.unlive();
     this.abort.abort();
     cancelAnimationFrame(this.frame);
     this.canvas.remove();
@@ -184,14 +213,31 @@ export class GameScreen {
   private startTurn(sig: string) {
     this.turnSig = sig;
     this.stage = 'input';
-    this.tokens = [];
-    this.cursor = 0;
-    this.used = 0;
-    this.piecesTaken = 0;
+    this.log = new TickLog();
+    this.played = 0;
     this.settleTicks = 0;
     this.recorder = null;
     this.target = null;
+    this.turnN = this.view?.turn.n ?? -1;
+    // What the room sent of this turn while the screen was still on an earlier one.
+    for (const msg of this.backlog.get(this.turnN) ?? []) this.log.addLive(msg.s, msg.d);
+    for (const n of [...this.backlog.keys()]) if (n <= this.turnN) this.backlog.delete(n);
     if (import.meta.env.DEV && this.view) this.startHash = hashWorld(this.view);
+  }
+
+  /** A live message from the room: the ticks of the turn in play, from its player only. */
+  private takeLive(msg: { g: string; n: number; s: number; d: string }, from: number) {
+    if (msg.g !== this.g) return;
+    const game = state.games[this.g];
+    const turn = game?.turn;
+    if (!game || !turn || msg.n !== turn.n || game.players[turn.team]?.id !== from) return;
+    if (msg.n === this.turnN) {
+      if (this.stage === 'input' && !this.recorder && this.log.addLive(msg.s, msg.d, this.played)) this.replayStored(game);
+    } else if (msg.n > this.turnN) {
+      const kept = this.backlog.get(msg.n) ?? [];
+      if (kept.length < 1_000) kept.push({ s: msg.s, d: msg.d });
+      this.backlog.set(msg.n, kept);
+    }
   }
 
   private isMine(game: Game): boolean {
@@ -235,47 +281,44 @@ export class GameScreen {
       pieces = done.record.pieces;
       closed = true;
     }
-    while (this.piecesTaken < pieces.length) this.tokens.push(...piecesTokens([pieces[this.piecesTaken++]]));
+    if (this.log.addPieces(pieces, this.played)) this.replayStored(game);
 
-    const left = this.ticksLeft();
-    const steps = left > 240 ? 4 : left > 120 ? 2 : 1;
+    const ahead = this.log.ahead(this.played);
+    // An uneven stream plays evenly from a few ticks back.
+    if (this.played === 0 && !closed && ahead < START_BUFFER) return;
+    const steps = ahead > 240 ? 4 : ahead > 60 ? 2 : 1;
     for (let i = 0; i < steps; i++) {
       if (view.turn.inputOver) return;
       if (!this.nextTick(view)) {
-        if (closed) this.toSettle();
+        if (closed && this.played >= this.log.storedEnd) this.toSettle();
         return;
       }
     }
   }
 
-  /** Plays the next tick of the tokens taken in (and the choices before it); false if there is none yet. */
+  /** Plays the next tick (and the choices before it); false if it is not known yet. */
   private nextTick(view: World): boolean {
-    while (this.cursor < this.tokens.length) {
-      const token = this.tokens[this.cursor];
-      if (token.k !== 'tick') {
-        applyChoice(view, token);
-        this.cursor++;
-        this.used = 0;
-        continue;
-      }
-      stepTick(view, token.mask);
-      this.used++;
-      if (this.used >= token.n) {
-        this.cursor++;
-        this.used = 0;
-      }
-      return true;
-    }
-    return false;
+    const entry = this.log.get(this.played);
+    if (!entry) return false;
+    for (const choice of entry.choices) applyChoice(view, choice);
+    stepTick(view, entry.mask);
+    this.played++;
+    return true;
   }
 
-  private ticksLeft(): number {
-    let left = 0;
-    for (let i = this.cursor; i < this.tokens.length; i++) {
-      const token = this.tokens[i];
-      if (token.k === 'tick') left += token.n - (i === this.cursor ? this.used : 0);
-    }
-    return left;
+  /**
+   * A tick already played turned out otherwise (a piece or a live message
+   * after the player reloaded): the turn is played again, at once, from its
+   * start, with the ticks as they are known now.
+   */
+  private replayStored(game: Game) {
+    const world = worldAt(game, this.turnSig, simCache(this.g));
+    if (!world) return;
+    world.events = this.events;
+    this.view = world;
+    const target = this.played;
+    this.played = 0;
+    while (this.played < target && !world.turn.inputOver && this.nextTick(world));
   }
 
   // --- The viewer's own turn ---
@@ -285,7 +328,7 @@ export class GameScreen {
     // Pieces already written, or on their way (after a reload, or a trip to the lobby).
     const known = [...turn.pieces];
     for (const piece of pendingPieces(this.g, turn.n).sort((a, b) => a.k - b.k)) if (piece.k === known.length) known.push(piece.d);
-    if (known.length > 0 || this.tokens.length > 0) {
+    if (known.length > 0 || this.played > 0) {
       const world = worldAt(game, turn.sig, simCache(this.g));
       if (world) {
         world.events = this.events;
@@ -293,8 +336,18 @@ export class GameScreen {
         this.view = world;
       }
     }
-    this.tokens = [];
-    this.recorder = { n: turn.n, k: known.length, tokens: [], ticks: 0, cutAtShot: this.view?.turn.fired ?? false, ended: false };
+    const total = tickCount(piecesTokens(known));
+    this.recorder = {
+      n: turn.n,
+      k: known.length,
+      tokens: [],
+      ticks: 0,
+      cutAtShot: this.view?.turn.fired ?? false,
+      ended: false,
+      total,
+      liveFrom: total,
+      liveTokens: [],
+    };
   }
 
   private liveTick(game: Game, view: World) {
@@ -307,11 +360,15 @@ export class GameScreen {
       const token = this.tokenOf(choice, world);
       applyChoice(world, token);
       append(rec.tokens, token);
+      append(rec.liveTokens, token);
     }
     const mask = this.controls.mask();
     append(rec.tokens, { k: 'tick', mask, n: 1 });
+    append(rec.liveTokens, { k: 'tick', mask, n: 1 });
     stepTick(world, mask);
     rec.ticks++;
+    rec.total++;
+    if (rec.total - rec.liveFrom >= LIVE_TICKS || world.turn.fired || world.turn.inputOver) this.flushLive();
 
     if (world.turn.inputOver) {
       // The last piece; when the shot ended the input at once, it carries the shot too.
@@ -330,6 +387,15 @@ export class GameScreen {
     if (choice.k === 'weapon') return { k: 'weapon', id: choice.id };
     if (choice.k === 'fuse') return { k: 'fuse', s: Math.max(FUSE_MIN, Math.min(FUSE_MAX, world.turn.fuse + choice.delta)) };
     return { k: 'target', x: choice.x, y: choice.y };
+  }
+
+  /** Sends the ticks since the last live message to the room. */
+  private flushLive() {
+    const rec = this.recorder;
+    if (!rec || rec.liveTokens.length === 0) return;
+    sendLive({ g: this.g, n: rec.n, s: rec.liveFrom, d: encode(rec.liveTokens) });
+    rec.liveFrom = rec.total;
+    rec.liveTokens = [];
   }
 
   /** Sends what was recorded since the last piece. */
@@ -393,11 +459,24 @@ export class GameScreen {
       behind: this.behind(game),
       hash: this.startHash,
       teleportTarget: this.target !== null,
+      skipIn: this.skipIn(game),
     };
     const key = JSON.stringify(hud);
     if (key === this.hudKey) return;
     this.hudKey = key;
     update((s) => (s.hud = hud));
+  }
+
+  /** Seconds until the turn in play may be skipped; values that came live count from when this tab saw them. */
+  private skipIn(game: Game): number | null {
+    const turn = game.turn;
+    if (!turn) return null;
+    const deadline = skipDeadline(game, {
+      ...turn,
+      startAt: turn.startAt ?? timeOf(turn.startId),
+      activity: turn.activity && { ...turn.activity, at: turn.activity.at ?? timeOf(turn.activity.id) },
+    });
+    return deadline === null ? null : Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
   }
 
   /** The game has finished at least one more turn than the one on screen. */
@@ -499,6 +578,8 @@ export function syncGameScreen() {
     current = null;
   }
   if (!current && host && g) current = new GameScreen(g, host);
+  // For the console and for tests: the screen and its world.
+  if (import.meta.env.DEV) (window as unknown as { pzScreen: GameScreen | null }).pzScreen = current;
 }
 
 export function touch(bit: number, on: boolean) {

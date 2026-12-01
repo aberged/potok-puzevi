@@ -6,7 +6,7 @@ import { seatOf, type Game } from '../model/table';
 import { cancelTable, join, leave, showLobby, startGame } from '../store/actions';
 import { state } from '../store/state';
 import { ui } from '../words';
-import { button, notice, playerName, snailIcon } from './common';
+import { button, notice, playerName, presenceDot, snailIcon } from './common';
 import { gameView } from './game';
 
 function seats(game: Game) {
@@ -17,6 +17,7 @@ function seats(game: Game) {
       return html`<li class="pz-seat ${player ? '' : 'pz-seat-empty'}" id="seat-${seat}">
         ${snailIcon(player ? seat : null)}
         <span class="pz-grow">${player ? playerName(game, seat) : t('seatFree')}</span>
+        ${player ? presenceDot(player.id) : nothing}
         ${seat === 0 && player ? html`<span class="pz-chip pz-chip-muted">${t('host')}</span>` : nothing}
       </li>`;
     })}

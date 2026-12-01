@@ -34,8 +34,8 @@ Linter ne postoji. `npm test` proverava simulaciju, model i reči, a `npm run bu
   - `protocol.ts`: oblik vrednosti.
   - `table.ts`: motor stola, `foldGame`, `SimCache`, `worldAt`.
   - `lobby.ts`: sekcije sale.
-- `src/store/`: stanje (`state.ts`), učitavanje (`data.ts`), radnje (`actions.ts`), red delova poteza (`live.ts`) i automatski `skip` (`auto.ts`).
-- `src/game/`: canvas. `screen.ts` je petlja, sopstveni potez uživo i reprodukcija tuđih, a `renderer.ts`, `camera.ts` i `controls.ts` crtanje, kamera i dugmad.
+- `src/store/`: stanje (`state.ts`), učitavanje (`data.ts`), radnje (`actions.ts`), red delova poteza (`live.ts`), uživo soba i prisustvo (`room.ts`) i automatski `skip` (`auto.ts`).
+- `src/game/`: canvas. `screen.ts` je petlja, sopstveni potez uživo i reprodukcija tuđih, `ticklog.ts` dnevnik tikova poteza (delovi i poruke uživo), a `renderer.ts`, `camera.ts` i `controls.ts` crtanje, kamera i dugmad.
 - `src/views/`: lit-html prikaz. `icons.ts` piše `npm run icons`, ne ručno.
 - `src/i18n.ts`: reči. Srpski je referenca, ćirilica se računa, engleski je poseban rečnik sa istim ključevima.
 - `src/style.css`: Tailwind, daisyUI i sopstvena `pz-` pravila u izgledu Potoka.
@@ -55,6 +55,8 @@ Kršenje ovih pravila obično prolazi `npm run dev`, pa i `npm run build`, a apl
 - **Svaka promena pravila igre menja kako se stari potezi ponavljaju.** To važi za `config.ts`, fiziku, oružja i zapis. Promeni i `GOLDEN` u `src/sim/golden.ts`, ali samo namerno, i napiši to u opisu promene.
 - **Fold i ekran igre koriste iste funkcije** (`playTokens`, `endInput`/`settleStep`, `closeTurn`). Novi korak poteza mora da ide kroz njih, da bi prikaz završio potez u istom svetu kao fold.
 - **Napuštanje važi na kraju poteza** koji je u toku, nikad usred tuđeg poteza.
+- **Poruke uživo sobe ne odlučuju ništa.** Prolazne su i mogu da se izgube, pa služe samo da gledaoci vide potez ranije. Zapis je u delovima `in`, i delovi uvek imaju prednost u dnevniku tikova. Igra mora da radi i bez sobe (stariji Potok, preview).
+- **Pravila stola su u `open` (`r`).** Promena koja menja kako se partija savija (npr. kad preskok važi) dobija novi broj, a stari stolovi ostaju na svom.
 - **Bez top-level `await`.** Wrapper ubacuje bundle u običnu funkciju. Jedini izuzetak je `if (import.meta.env.DEV)` blok na vrhu `src/main.ts`, jer ga build izbacuje.
 - **Ceo JS u jednom fajlu.** Bez dinamičkog `import()` (osim u DEV bloku) i bez chunk-ova.
 - **Slike i fontovi inline**, kao SVG ili canvas u kodu.

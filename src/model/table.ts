@@ -20,7 +20,7 @@ import { RETREAT_TICKS, TICKS_PER_SECOND, TURN_TICKS } from '../sim/config';
 import { decode } from '../sim/input';
 import { nextSig, playTurn, startSig, startWorld, type TurnRecord } from '../sim/replay';
 import { cloneWorld, teamHp, teamsAlive, type World } from '../sim/world';
-import type { Entry, Msg, SkipMsg } from './protocol';
+import type { Entry, Msg, RulesVersion, SkipMsg } from './protocol';
 
 /** Wall time of a whole turn: 45 s to act and 3 s to crawl away. */
 export const TURN_MS = ((TURN_TICKS + RETREAT_TICKS) * 1000) / TICKS_PER_SECOND;
@@ -30,6 +30,12 @@ export const GRACE_MS = 30_000;
 export const FIRST_TURN_EXTRA_MS = 15_000;
 /** A team whose turns are skipped this many times in a row is dropped. */
 export const OUT_AFTER_SKIPS = 2;
+/**
+ * Rules 2: a player in a turn sends a piece every 3 s, so one who sent none
+ * for this long has gone (closed the app, lost the connection) and may be
+ * skipped before the turn's time is up.
+ */
+export const IDLE_MS = 20_000;
 
 export type Phase = 'open' | 'playing' | 'over' | 'cancelled';
 
@@ -70,6 +76,8 @@ export type Turn = {
   waitMs: number;
   /** The pieces in order, as far as there is no gap. */
   pieces: string[];
+  /** The last piece its player sent (any `k`), and when; null before the first. */
+  activity: { id: number; at: number | null } | null;
 };
 
 export type Game = {
@@ -77,6 +85,7 @@ export type Game = {
   openId: number;
   openedAt: number | null;
   seats: number;
+  rules: RulesVersion;
   /** In the order they sat down; once the game starts, player i plays team i. */
   players: Player[];
   phase: Phase;
@@ -184,9 +193,21 @@ export function ordered(entries: Iterable<Entry>): Entry[] {
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
-/** When a skip of the turn in play becomes valid, by Potok's clock; null while unknown. */
-export function skipDeadline(turn: Turn): number | null {
+/** When the turn's time is up, by Potok's clock; null while unknown. */
+export function turnDeadline(turn: Turn): number | null {
   return turn.startAt === null ? null : turn.startAt + turn.waitMs + TURN_MS + GRACE_MS;
+}
+
+/** Rules 2: when the turn's player has been quiet too long, by Potok's clock; null while unknown. */
+export function idleDeadline(turn: Turn): number | null {
+  if (turn.activity) return turn.activity.at === null ? null : turn.activity.at + IDLE_MS;
+  return turn.startAt === null ? null : turn.startAt + turn.waitMs + IDLE_MS;
+}
+
+/** The first moment a skip of the turn may be valid, as far as the times are known. */
+export function skipDeadline(game: Pick<Game, 'rules'>, turn: Turn): number | null {
+  const known = [turnDeadline(turn), game.rules >= 2 ? idleDeadline(turn) : null].filter((t): t is number => t !== null);
+  return known.length > 0 ? Math.min(...known) : null;
 }
 
 /** The game the entries of one `g` make, or null while its `open` is unknown. */
@@ -202,6 +223,7 @@ export function foldGame(entries: Iterable<Entry>, cache: SimCache = newSimCache
     openId: openEntry.id,
     openedAt: openEntry.at,
     seats: open.seats,
+    rules: open.r,
     players: [{ id: openEntry.by, name: openEntry.name }],
     phase: 'open',
     turn: null,
@@ -242,7 +264,7 @@ export function foldGame(entries: Iterable<Entry>, cache: SimCache = newSimCache
       game.result = { winner: meta.winner, reason: meta.winner === null ? 'draw' : left > 0 ? 'left' : 'win' };
       return;
     }
-    game.turn = { n: meta.n, team: meta.team, sig, startId: entry.id, startAt: entry.at, waitMs, pieces: [] };
+    game.turn = { n: meta.n, team: meta.team, sig, startId: entry.id, startAt: entry.at, waitMs, pieces: [], activity: null };
     waiting = new Map();
   };
 
@@ -351,6 +373,7 @@ export function foldGame(entries: Iterable<Entry>, cache: SimCache = newSimCache
       else if (decode(msg.d) === null) reject(entry, 'input');
       else {
         waiting.set(msg.k, { d: msg.d, end: msg.end, id: entry.id });
+        turn.activity = { id: entry.id, at: entry.at };
         let ended = false;
         while (!ended && waiting.has(turn.pieces.length)) {
           const piece = waiting.get(turn.pieces.length)!;
@@ -380,10 +403,14 @@ function skipProblem(game: Game, turn: Turn, entry: Entry<SkipMsg>, seat: number
   if (entry.msg.n !== turn.n) return 'turn';
   if (seat === turn.team) return 'own turn';
   if (!game.teams[seat]?.alive || leaving.has(seat)) return 'out';
-  const deadline = skipDeadline(turn);
-  if (entry.at === null || deadline === null) return 'no time';
-  if (entry.at < deadline) return 'too early';
-  return null;
+  if (entry.at === null) return 'no time';
+  const full = turnDeadline(turn);
+  if (full !== null && entry.at >= full) return null;
+  const idle = game.rules >= 2 ? idleDeadline(turn) : null;
+  if (idle !== null && entry.at >= idle) return null;
+  // A time it would take to judge is not known yet: the game is read again.
+  if (full === null || (game.rules >= 2 && idle === null)) return 'no time';
+  return 'too early';
 }
 
 /** The team whose player is `id`, while the game is on and the team still plays. */

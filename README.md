@@ -58,7 +58,7 @@ Sve su obične data vrednosti aplikacije, van kolekcija. Upisuju se samo dodavan
 
 | `t` | polja | važi kad |
 |---|---|---|
-| `open` | `seats` (2–4), `p` | prvi `open` za taj `g`; sedište 0 je domaćin |
+| `open` | `seats` (2–4), `p`, `r?` | prvi `open` za taj `g`; sedište 0 je domaćin. `r` su pravila (vidi „Sat“): novi stolovi pišu 2, a sto bez `r` igra po 1 |
 | `join` | `p` | sto je otvoren, ima mesta, a autor ne sedi; kad se popuni, partija kreće |
 | `leave` | — | igrač koji sedi (ne domaćin), pre početka |
 | `cancel` | — | domaćin, pre početka |
@@ -101,12 +101,22 @@ Stanje partije je fold svih njenih vrednosti, redom njihovih id-jeva ([src/model
   - sa `end` kad se ulaz završi.
   - Red ([src/store/live.ts](src/store/live.ts)) šalje delove redom i ponavlja isti deo dok ga Potok ne primi.
   - Potez ima najviše oko 17 upisa, daleko ispod limita od 30 zaredom.
-- **Tuđi potez** se reprodukuje iz delova kako stižu, par sekundi iza, i brže kad zaostane. Gledalac i igrač na kraju poteza imaju isti svet. U dev-u to pokazuje heš ispod mape.
-- **Sat:** budžet poteza je 2700 tikova i računa i tikove bez dugmadi. Ko zatvori tab ili ode, ne troši tikove, ali ga preskače rok:
-  - rok = `inserted_at` vrednosti koja je počela potez + smirivanje prethodnog poteza + 48 s + 30 s rezerve;
-  - prvi potez ima još 15 s za učitavanje.
-  - `skip` sam upiše sledeći tim na redu ([src/store/auto.ts](src/store/auto.ts)), a ostali posle po još 15 s.
+- **Uživo soba Potoka** ([src/store/room.ts](src/store/room.ts)): aplikacija na početku uđe u sobu (`window.potok.joinLive`). Igrač na potezu na svakih 6 tikova (~0,1 s) pošalje iste tikove i kao prolaznu poruku (`broadcast`), koja se nikad ne čuva:
+  - oblik je `{v: 1, t: 'live', g, n, s, d}`: potez `n`, tikovi od `s`, tokeni zapisa u `d`;
+  - gledaoci je primaju samo od igrača čiji je tim na potezu `n` (pošiljaoca upisuje Potok);
+  - delovi `in` ostaju zvaničan zapis i popunjavaju sve što poruka nije donela.
+- **Tuđi potez** se reprodukuje tik po tik iz dnevnika ([src/game/ticklog.ts](src/game/ticklog.ts)), koji pune poruke uživo (desetak tikova iza igrača) i delovi (oni uvek imaju prednost).
+  - Kad se ispostavi da je već odigran tik drugačiji, potez se odmah odigra ponovo od početka. To se dešava kad igrač ponovo učita stranicu i nastavi od poslednjeg dela.
+  - Ko otvori partiju usred poteza, početak dobija iz sačuvanih poruka sobe ili iz prvog dela.
+  - Bez sobe (stariji Potok) tuđi potez kasni oko 3 s, kao ranije.
+  - Gledalac i igrač na kraju poteza imaju isti svet. U dev-u to pokazuje heš ispod mape.
+- **Prisustvo:** soba kaže ko ima aplikaciju otvorenu. Uz igrače je zelena tačka, sala piše „Sada u aplikaciji: …“, a kad igrač na potezu nije tu, ostali vide obaveštenje sa odbrojavanjem do preskoka.
+- **Sat:** budžet poteza je 2700 tikova i računa i tikove bez dugmadi. Ko zatvori tab ili ode, ne troši tikove, ali sme da bude preskočen. Preskok važi od prvog od ova dva trenutka (po serverskom `inserted_at`):
+  - kraj vremena poteza: vrednost koja je počela potez + smirivanje prethodnog poteza + 48 s + 30 s rezerve (prvi potez ima još 15 s za učitavanje);
+  - samo za stolove sa `r: 2`: 20 s posle poslednjeg dela igrača na potezu, ili posle trenutka kad je potez mogao da počne ako dela još nema. Igrač koji igra šalje deo na svake 3 s, pa 20 s tišine znači da je otišao.
+  - `skip` sam upiše sledeći tim na redu ([src/store/auto.ts](src/store/auto.ts)), a ostali posle po još 5 s. Plan se pomera sa svakim novim delom.
   - Živa vrednost nema vreme, pa se partija tada ponovo pročita sa liste.
+  - Stari stolovi (bez `r`) imaju samo prvo pravilo, pa se njihove partije ponavljaju kao pre.
 
 ## Učitavanje
 
@@ -120,8 +130,9 @@ U `npm run dev` [src/dev-tools.ts](src/dev-tools.ts) dodaje više igrača u viš
 
 - `?igrac=ana`, `marko` ili `jelena` igra kao taj član; bez parametra igra se kao `dev-user`.
 - `?seed=demo` jednom upiše primere: otvoren sto za troje, star sto i završenu partiju.
-- `?lag=400` kasni sa isporukom do toliko ms i meša redosled.
-- `?drop=0.2` upiše vrednost, ali izgubi odgovor, kao poziv koji je istekao.
+- `?lag=400` kasni sa isporukom do toliko ms i meša redosled, i za poruke uživo sobe.
+- `?drop=0.2` upiše vrednost, ali izgubi odgovor, kao poziv koji je istekao. Gubi i toliki deo poruka uživo sobe.
+- Uživo soba radi preko dev mock-a šablona (`BroadcastChannel`), među tabovima istog pregledača.
 - `?provera=1` odigra zlatnu partiju ([src/sim/golden.ts](src/sim/golden.ts)) i javi da li je heš isti kao u testovima. Tako se proverava determinizam u Safariju i Firefox-u.
 
 Traka u donjem levom uglu otvara druge igrače u novom tabu. Dugme **Reset** briše sve vrednosti u svim tabovima. Ispod mape stoji heš sveta na početku poteza, koji mora biti isti u svim tabovima.
@@ -132,8 +143,8 @@ Traka u donjem levom uglu otvara druge igrače u novom tabu. Dugme **Reset** bri
 |---|---|
 | [src/sim/](src/sim/) | deterministička simulacija: teren, puževi, oružja, zapis ulaza, potezi (sa testovima) |
 | [src/model/](src/model/) | čiste funkcije: protokol, motor stola i keš simulacije, sala (sa testovima) |
-| [src/store/](src/store/) | stanje, učitavanje, radnje, red delova poteza, automatski `skip` |
-| [src/game/](src/game/) | canvas: ekran igre (petlja, uživo, reprodukcija), crtanje, kamera, kontrole |
+| [src/store/](src/store/) | stanje, učitavanje, radnje, red delova poteza, uživo soba i prisustvo, automatski `skip` |
+| [src/game/](src/game/) | canvas: ekran igre (petlja, uživo, reprodukcija), dnevnik tikova poteza, crtanje, kamera, kontrole |
 | [src/views/](src/views/) | lit-html prikaz; `icons.ts` piše `npm run icons` |
 | [src/i18n.ts](src/i18n.ts) | reči: srpski je referenca, ćirilica se računa, engleski je poseban rečnik |
 | [src/potok.ts](src/potok.ts), [src/potok-dev.ts](src/potok-dev.ts), [vite.config.ts](vite.config.ts) | iz šablona, bez izmena |

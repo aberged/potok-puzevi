@@ -3,7 +3,7 @@
 // same value live a moment later, and that copy is dropped by its id). An
 // action that is on its way is `busy`, so a second tap does nothing.
 
-import { MAX_SEATS, MIN_SEATS, newGameId, type Msg } from '../model/protocol';
+import { MAX_SEATS, MIN_SEATS, newGameId, RULES, type Msg } from '../model/protocol';
 import { seatOf } from '../model/table';
 import { fetchGame, ingestValue } from './data';
 import { send, sendError } from './net';
@@ -99,7 +99,7 @@ export function confirmNew() {
   const me = state.me;
   if (dialog?.kind !== 'new' || !me) return;
   void run('open', async () => {
-    if (await write({ t: 'open', g: dialog.g, seats: dialog.seats, p: me.id })) showTable(dialog.g);
+    if (await write({ t: 'open', g: dialog.g, seats: dialog.seats, p: me.id, r: RULES })) showTable(dialog.g);
   });
 }
 

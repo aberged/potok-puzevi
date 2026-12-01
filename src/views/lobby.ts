@@ -44,6 +44,17 @@ function section(id: string, title: string, games: Game[], open = false) {
   </section>`;
 }
 
+/** Who else has the app open now, where Potok has a live room. */
+function presentLine() {
+  if (!state.room) return nothing;
+  const others = Object.entries(state.present)
+    .filter(([id]) => Number(id) !== state.me?.id)
+    .map(([, name]) => name)
+    .sort((a, b) => a.localeCompare(b));
+  if (others.length === 0) return html`<p class="pz-hint" id="present-now">${ui.t('presentNobody')}</p>`;
+  return html`<p class="pz-present" id="present-now"><span class="pz-dot pz-dot-on" aria-hidden="true"></span>${ui.t('presentNow', { names: others.join(', ') })}</p>`;
+}
+
 export function lobbyView() {
   const t = ui.t;
   const games = Object.values(state.games).filter((game) => state.complete[game.g]);
@@ -59,6 +70,7 @@ export function lobbyView() {
           <p class="pz-hint">${t('heroText')}</p>
         </div>
       </div>
+      ${presentLine()}
       <div class="pz-actions pz-actions-start">
         ${button(t('newTable'), () => openNewDialog(), { kind: 'primary', icon: 'plus', id: 'new-table' })}
         ${button(t('howToPlay'), openHelp, { kind: 'secondary', icon: 'info', id: 'help' })}

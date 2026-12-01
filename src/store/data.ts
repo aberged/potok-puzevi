@@ -13,6 +13,7 @@ import { foldGame, newSimCache, type Game, type SimCache } from '../model/table'
 import type { PotokError, PotokListedValue, PotokListOptions, PotokValue } from '../potok';
 import { keptScreen, showTable } from './actions';
 import { runAuto } from './auto';
+import { joinRoom } from './room';
 import { state, update, type Phase } from './state';
 
 const PAGE = 200;
@@ -87,6 +88,7 @@ export async function boot() {
     .catch(() => {});
 
   window.potok.onNewValue((value) => ingestValue(value, true));
+  void joinRoom();
   // Back to the table the viewer had open before a reload (a lost connection, say).
   const kept = keptScreen();
   if (kept) showTable(kept);

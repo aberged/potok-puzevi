@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIRST_TURN_EXTRA_MS, foldGame, GRACE_MS, newSimCache, OUT_AFTER_SKIPS, TURN_MS, type Game } from './table';
+import { FIRST_TURN_EXTRA_MS, foldGame, GRACE_MS, IDLE_MS, newSimCache, OUT_AFTER_SKIPS, skipDeadline, TURN_MS, type Game } from './table';
 import { ANA, JELENA, MARKO, PETAR, script } from './test-helpers';
 
 const WHO = [ANA, MARKO, JELENA, PETAR];
@@ -138,6 +138,62 @@ describe('turns', () => {
     const s = twoPlayers();
     const game0 = foldGame(s.entries)!;
     s.add(waiting(game0), { t: 'skip', n: 0 }, { after: 200_000, live: true });
+    const game = foldGame(s.entries)!;
+    expect(game.needsTimes).toBe(true);
+    expect(game.turn?.n).toBe(0);
+  });
+});
+
+describe('rules 2: a player who sends nothing', () => {
+  /** A game of two by rules `r`, started. */
+  function started(r: 1 | 2) {
+    const s = script();
+    s.add(ANA, { t: 'open', seats: 2, p: ANA.id, r });
+    s.add(MARKO, { t: 'join', p: MARKO.id });
+    return s;
+  }
+
+  it('may be skipped 20 s after their last piece', () => {
+    const s = started(2);
+    const game0 = foldGame(s.entries)!;
+    expect(game0.rules).toBe(2);
+    const up = active(game0);
+    const other = waiting(game0);
+
+    s.add(up, { t: 'in', n: 0, k: 0, d: '0-50' }, { after: 20_000 });
+    s.add(other, { t: 'skip', n: 0 }, { after: IDLE_MS - 1_000 });
+    let game = foldGame(s.entries)!;
+    expect(game.rejected.at(-1)?.why).toBe('too early');
+    expect(game.turn!.activity?.at).not.toBeNull();
+
+    s.add(other, { t: 'skip', n: 0 }, { after: 2_000 });
+    game = foldGame(s.entries)!;
+    expect(game.done[0]).toMatchObject({ cause: 'skip', record: { pieces: ['0-50'] } });
+  });
+
+  it('may be skipped 20 s after the turn could start, without any piece', () => {
+    const s = started(2);
+    const game0 = foldGame(s.entries)!;
+    s.add(waiting(game0), { t: 'skip', n: 0 }, { after: FIRST_TURN_EXTRA_MS + IDLE_MS + 1 });
+    expect(foldGame(s.entries)!.done[0]?.cause).toBe('skip');
+    expect(skipDeadline(game0, game0.turn!)).toBe(game0.turn!.startAt! + FIRST_TURN_EXTRA_MS + IDLE_MS);
+  });
+
+  it('waits for the whole turn at a table of rules 1', () => {
+    const s = started(1);
+    const game0 = foldGame(s.entries)!;
+    expect(game0.rules).toBe(1);
+    s.add(waiting(game0), { t: 'skip', n: 0 }, { after: FIRST_TURN_EXTRA_MS + IDLE_MS + 1 });
+    const game = foldGame(s.entries)!;
+    expect(game.rejected.at(-1)?.why).toBe('too early');
+    expect(skipDeadline(game, game.turn!)).toBe(game.turn!.startAt! + FIRST_TURN_EXTRA_MS + TURN_MS + GRACE_MS);
+  });
+
+  it('asks for the time of a piece that came live', () => {
+    const s = started(2);
+    const game0 = foldGame(s.entries)!;
+    s.add(active(game0), { t: 'in', n: 0, k: 0, d: '0-50' }, { live: true });
+    s.add(waiting(game0), { t: 'skip', n: 0 }, { after: 25_000 });
     const game = foldGame(s.entries)!;
     expect(game.needsTimes).toBe(true);
     expect(game.turn?.n).toBe(0);
