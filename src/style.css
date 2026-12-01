@@ -1,0 +1,1539 @@
+@import "tailwindcss";
+
+/* The dev mock is not in the build, but Tailwind would take its words for
+   classes and add them to the build's CSS. */
+@source not "./potok-dev.ts";
+/* The API's types, whose words in comments would become classes. */
+@source not "./potok.ts";
+/* Nor do the dev tools and the tests, whose words would do the same. */
+@source not "./dev-tools.ts";
+@source not "./**/*.test.ts";
+@source not "./model/test-helpers.ts";
+
+/*! daisyUI | MIT License | https://daisyui.com */
+/* daisyUI with the `d-` prefix and no themes: the colors come from the potok
+   page's theme (the frame follows its data-theme), and src/dev-theme.css
+   stands in for it in dev. The app draws itself with the `pz-` rules below,
+   in Potok's own look: its theme colors, 16px cards with a soft border, pill
+   buttons and chips, icon tiles, and dialogs that rise from the bottom on a
+   phone. The values follow potok-ide's core_components.ex, as Pregled's do. */
+@plugin "daisyui" {
+  themes: false;
+  prefix: "d-";
+}
+
+/* The frame loads the page's CSS, which paints the body. The app sits on the
+   background of the group page instead, as a description in text does. */
+html,
+body {
+  background: transparent;
+}
+
+/* ---------- Tokens ---------- */
+
+.pz-root {
+  --pz-accent: var(--color-primary);
+  --pz-on-accent: var(--color-primary-content);
+  --pz-surface: var(--color-base-100);
+  --pz-raised: color-mix(in oklab, var(--color-base-200) 55%, var(--color-base-100));
+  --pz-ink: var(--color-base-content);
+  --pz-soft-ink: color-mix(in oklab, var(--color-base-content) 82%, transparent);
+  --pz-muted: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+  --pz-faint: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  --pz-line: color-mix(in oklab, var(--color-base-300) 75%, transparent);
+  --pz-field-line: color-mix(in oklab, var(--color-base-content) 18%, transparent);
+  --pz-field-hover: color-mix(in oklab, var(--color-base-content) 32%, transparent);
+  --pz-hover: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  --pz-accent-soft: color-mix(in oklab, var(--color-primary) 10%, transparent);
+  --pz-accent-softer: color-mix(in oklab, var(--color-primary) 6%, transparent);
+  --pz-accent-line: color-mix(in oklab, var(--color-primary) 30%, transparent);
+  --pz-ring: color-mix(in oklab, var(--color-primary) 40%, transparent);
+  --pz-focus: 0 0 0 3px color-mix(in oklab, var(--color-primary) 18%, transparent);
+  --pz-error: var(--color-error);
+  /* Potok's success and warning buttons use Tailwind's emerald and amber. */
+  --pz-good: #10b981;
+  --pz-good-ink: #047857;
+  --pz-warn: #f59e0b;
+  --pz-warn-ink: #b45309;
+  --pz-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --pz-shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --pz-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --pz-shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --pz-radius-box: 1rem;
+  --pz-radius-field: 0.75rem;
+
+  min-height: 100vh;
+  background: transparent;
+  color: var(--pz-ink);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-theme="dark"] .pz-root {
+  --pz-good-ink: #6ee7b7;
+  --pz-warn-ink: #fcd34d;
+  --pz-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --pz-shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .pz-root {
+    --pz-good-ink: #6ee7b7;
+    --pz-warn-ink: #fcd34d;
+    --pz-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+    --pz-shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.35);
+  }
+}
+
+.pz-muted {
+  color: var(--pz-muted);
+}
+.pz-small {
+  font-size: 13px;
+}
+.pz-block {
+  display: block;
+}
+.pz-center {
+  display: flex;
+  justify-content: center;
+}
+.pz-nowrap {
+  white-space: nowrap;
+}
+.pz-accent {
+  color: var(--pz-accent);
+}
+.pz-grow {
+  flex: 1;
+  min-width: 0;
+}
+.pz-pre {
+  white-space: pre-wrap;
+}
+.pz-warn-text {
+  color: var(--pz-warn-ink);
+}
+.pz-hint {
+  color: var(--pz-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+@keyframes pz-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pz-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+@keyframes pz-sheet {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes pz-pop {
+  from {
+    transform: scale(0.97);
+    opacity: 0;
+  }
+}
+
+@keyframes pz-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes pz-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pz-root *,
+  .pz-root *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- Layout ---------- */
+
+.pz-main {
+  padding: 16px 16px 112px;
+}
+
+.pz-column {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+}
+
+.pz-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 72px 16px;
+  font-size: 14px;
+}
+
+.pz-pulse {
+  animation: pz-pulse 1.4s ease-in-out infinite;
+}
+
+.pz-skeleton {
+  height: 132px;
+  border-radius: var(--pz-radius-box);
+  background: var(--pz-raised);
+  animation: pz-pulse 1.4s ease-in-out infinite;
+}
+
+.pz-skeleton-small {
+  height: 72px;
+}
+
+/* An icon in a soft tile of the primary color, as Potok's page headers have. */
+.pz-tile {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 1rem;
+  background: var(--pz-accent-soft);
+  color: var(--pz-accent);
+  box-shadow: var(--pz-shadow-xs);
+}
+
+.pz-tile-small {
+  width: 36px;
+  height: 36px;
+  border-radius: 0.875rem;
+  box-shadow: none;
+}
+
+.pz-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 40px;
+}
+
+.pz-section-title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pz-section-gap {
+  margin-top: 12px;
+}
+
+.pz-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 20px;
+  border: 1px dashed var(--pz-field-line);
+  border-radius: var(--pz-radius-box);
+  text-align: center;
+  font-size: 14px;
+}
+
+.pz-empty strong {
+  font-size: 16px;
+}
+
+/* ---------- Top bar ---------- */
+
+.pz-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: color-mix(in oklab, var(--pz-surface) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--pz-line);
+}
+
+.pz-topbar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 12px 16px;
+}
+
+.pz-topbar-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pz-topbar-name {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pz-topbar-sub {
+  font-size: 13px;
+  color: var(--pz-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pz-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pz-back {
+  width: 44px;
+  height: 44px;
+}
+
+@media (max-width: 640px) {
+  .pz-topbar-row {
+    padding: 10px 12px;
+  }
+
+  .pz-topbar .pz-tile {
+    width: 36px;
+    height: 36px;
+    border-radius: 0.875rem;
+  }
+
+  .pz-topbar-name {
+    font-size: 16px;
+  }
+
+  .pz-main {
+    padding: 12px 12px 112px;
+  }
+}
+
+/* ---------- Cards ---------- */
+
+.pz-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--pz-surface);
+  border: 1px solid var(--pz-line);
+  border-radius: var(--pz-radius-box);
+  padding: 18px 20px;
+  box-shadow: var(--pz-shadow-xs);
+}
+
+@media (max-width: 640px) {
+  .pz-card {
+    padding: 16px;
+  }
+}
+
+.pz-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pz-card-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pz-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--pz-accent-soft);
+  color: var(--pz-accent);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pz-hero {
+  background: linear-gradient(180deg, var(--pz-accent-softer), transparent 120px), var(--pz-surface);
+}
+
+
+/* ---------- Fields ---------- */
+
+.pz-labelled {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pz-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pz-soft-ink);
+}
+
+.pz-field {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  background: var(--pz-surface);
+  border: 1px solid var(--pz-field-line);
+  border-radius: var(--pz-radius-field);
+  font: inherit;
+  color: inherit;
+  outline: none;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+.pz-field:hover:not(:disabled):not([readonly]) {
+  border-color: var(--pz-field-hover);
+}
+
+.pz-field:focus {
+  border-color: var(--pz-accent);
+  box-shadow: var(--pz-focus);
+}
+
+.pz-field::placeholder {
+  color: var(--pz-faint);
+}
+
+.pz-field-error {
+  border-color: var(--pz-error);
+}
+
+.pz-textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+
+.pz-with-suffix {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pz-with-suffix .pz-field {
+  padding-right: 4.5rem;
+}
+
+.pz-suffix {
+  position: absolute;
+  right: 12px;
+  color: var(--pz-muted);
+  font-size: 13px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.pz-select {
+  height: 42px;
+  padding: 0 34px 0 12px;
+  appearance: none;
+  background-color: var(--pz-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m19.5 8.25-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 14px;
+  color: inherit;
+  border: 1px solid var(--pz-field-line);
+  border-radius: var(--pz-radius-field);
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
+.pz-select:focus {
+  border-color: var(--pz-accent);
+  box-shadow: var(--pz-focus);
+}
+
+.pz-select option {
+  background: var(--pz-surface);
+  color: var(--pz-ink);
+}
+
+/* ---------- Buttons ---------- */
+
+.pz-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 150ms ease-out, box-shadow 150ms ease-out, background 150ms ease-out, border-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.pz-button-small {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.pz-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.pz-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pz-button[aria-busy="true"] {
+  opacity: 0.75;
+  cursor: progress;
+}
+
+.pz-button-primary {
+  background: var(--pz-accent);
+  color: var(--pz-on-accent);
+  box-shadow: 0 1px 2px 0 color-mix(in oklab, var(--color-primary) 30%, transparent), var(--pz-shadow-sm);
+}
+
+.pz-button-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px -2px color-mix(in oklab, var(--color-primary) 35%, transparent), var(--pz-shadow-md);
+}
+
+.pz-button-secondary {
+  border-color: var(--color-base-300);
+  background: var(--pz-surface);
+  color: var(--pz-ink);
+}
+
+.pz-button-secondary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--pz-field-hover);
+  background: var(--color-base-200);
+}
+
+.pz-button-soft {
+  border-color: var(--pz-accent-line);
+  background: var(--pz-accent-soft);
+  color: var(--pz-accent);
+}
+
+.pz-button-soft:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: color-mix(in oklab, var(--color-primary) 15%, transparent);
+}
+
+.pz-button-text {
+  color: var(--pz-muted);
+  padding: 0 14px;
+}
+
+.pz-button-text:hover:not(:disabled) {
+  background: var(--pz-hover);
+  color: var(--pz-ink);
+}
+
+.pz-button-success {
+  border-color: color-mix(in oklab, var(--pz-good) 40%, transparent);
+  background: color-mix(in oklab, var(--pz-good) 10%, transparent);
+  color: var(--pz-good-ink);
+}
+
+.pz-button-danger {
+  border-color: color-mix(in oklab, var(--pz-error) 30%, transparent);
+  background: color-mix(in oklab, var(--pz-error) 10%, transparent);
+  color: var(--pz-error);
+}
+
+.pz-button-danger:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: color-mix(in oklab, var(--pz-error) 15%, transparent);
+}
+
+.pz-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 999px;
+  animation: pz-spin 700ms linear infinite;
+}
+
+.pz-icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  color: var(--pz-muted);
+  cursor: pointer;
+  transition: background 150ms ease-out, color 150ms ease-out, transform 150ms ease-out;
+}
+
+.pz-icon-button:hover:not(:disabled) {
+  background: var(--pz-hover);
+  color: var(--pz-ink);
+}
+
+.pz-icon-button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.pz-icon-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.pz-icon-button-active {
+  background: var(--pz-accent-soft);
+  color: var(--pz-accent);
+}
+
+.pz-link {
+  color: var(--pz-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pz-sticky-actions {
+  position: sticky;
+  bottom: 12px;
+  z-index: 20;
+  padding: 10px 12px;
+  border: 1px solid var(--pz-line);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--pz-surface) 90%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--pz-shadow-md);
+}
+
+.pz-problems {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:where(.pz-root) button:focus-visible,
+:where(.pz-root) a:focus-visible {
+  outline: 2px solid var(--pz-ring);
+  outline-offset: 2px;
+}
+
+/* ---------- Chips ---------- */
+
+.pz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pz-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--color-base-300);
+  border-radius: 999px;
+  background: var(--pz-surface);
+  color: var(--pz-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, transform 150ms ease-out;
+}
+
+.pz-chip:hover {
+  color: var(--pz-ink);
+}
+
+.pz-chip:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.pz-chip:disabled {
+  cursor: not-allowed;
+}
+
+.pz-chip-on,
+.pz-chip-on:hover {
+  border-color: var(--pz-accent-line);
+  background: var(--pz-accent-soft);
+  color: var(--pz-accent);
+}
+
+/* ---------- Menus and dialogs ---------- */
+
+/* ---------- Dialogs, toast, notices ---------- */
+
+.pz-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  animation: pz-fade 150ms ease-out;
+}
+
+[data-theme="dark"] .pz-backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .pz-backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+}
+
+.pz-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 85vh;
+  overflow: hidden;
+  background: var(--pz-surface);
+  color: var(--pz-ink);
+  border: 1px solid var(--pz-line);
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  animation: pz-sheet 200ms ease-out;
+}
+
+@media (min-width: 640px) {
+  .pz-backdrop {
+    align-items: center;
+    padding: 16px;
+  }
+
+  .pz-dialog {
+    max-width: 28rem;
+    border-bottom: 1px solid var(--pz-line);
+    border-radius: 24px;
+    animation: pz-pop 150ms ease-out;
+  }
+}
+
+.pz-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 16px 14px 20px;
+  border-bottom: 1px solid var(--pz-line);
+}
+
+.pz-dialog-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.pz-dialog-body {
+  padding: 16px 20px;
+  font-size: 14px;
+  overflow-y: auto;
+}
+
+.pz-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--pz-line);
+  background: color-mix(in oklab, var(--color-base-200) 40%, var(--pz-surface));
+}
+
+.pz-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: translateX(-50%);
+  max-width: min(26rem, calc(100% - 32px));
+  padding: 8px 16px 8px 8px;
+  border: 1px solid var(--pz-line);
+  border-radius: var(--pz-radius-box);
+  background: color-mix(in oklab, var(--pz-surface) 95%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--pz-ink);
+  font-size: 14px;
+  box-shadow: var(--pz-shadow-xl);
+  animation: pz-rise 200ms ease-out;
+}
+
+.pz-toast-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--pz-accent-soft);
+  color: var(--pz-accent);
+}
+
+.pz-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--pz-line);
+  border-radius: var(--pz-radius-box);
+  background: color-mix(in oklab, var(--pz-surface) 85%, transparent);
+  color: var(--pz-soft-ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.pz-notice > span:last-child {
+  padding-top: 3px;
+}
+
+.pz-notice-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--pz-accent-soft);
+  color: var(--pz-accent);
+}
+
+.pz-notice-warning {
+  border-color: color-mix(in oklab, var(--pz-warn) 40%, transparent);
+  background: color-mix(in oklab, var(--pz-warn) 8%, var(--pz-surface));
+}
+
+.pz-notice-warning .pz-notice-icon {
+  background: color-mix(in oklab, var(--pz-warn) 16%, transparent);
+  color: var(--pz-warn-ink);
+}
+
+/* ---------- Tabs ---------- */
+
+.pz-tabs {
+  display: flex;
+  gap: 4px;
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 0 16px 10px;
+}
+
+.pz-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--pz-muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease-out, color 150ms ease-out;
+}
+
+.pz-tab:hover {
+  background: var(--pz-hover);
+  color: var(--pz-ink);
+}
+
+.pz-tab-on,
+.pz-tab-on:hover {
+  background: var(--pz-accent-soft);
+  color: var(--pz-accent);
+}
+
+@media (max-width: 640px) {
+  .pz-tabs {
+    padding: 0 12px 8px;
+  }
+}
+
+/* ---------- Small pieces ---------- */
+
+.pz-empty-line {
+  padding: 24px 8px;
+  color: var(--pz-muted);
+  text-align: center;
+  font-size: 14px;
+}
+
+.pz-card-tools {
+  display: flex;
+  gap: 2px;
+}
+
+.pz-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--pz-warn) 16%, transparent);
+  color: var(--pz-warn-ink);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+
+.pz-progress {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--pz-raised);
+  overflow: hidden;
+}
+
+.pz-progress-bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pz-good);
+  transition: width 300ms ease-out;
+}
+
+
+/* ---------- Puževi ---------- */
+
+.pz-narrow {
+  max-width: 760px;
+}
+
+.pz-actions-start {
+  justify-content: flex-start;
+}
+
+.pz-pulse {
+  animation: pz-pulse 1.4s ease-in-out infinite;
+}
+
+/* Game pictures */
+
+.pz-game-tile {
+  color: var(--pz-ink);
+}
+
+
+/* Lobby */
+
+.pz-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pz-section-head .pz-section-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.pz-finished > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.pz-finished > summary::-webkit-details-marker {
+  display: none;
+}
+.pz-finished[open] .pz-summary-arrow {
+  transform: rotate(180deg);
+}
+
+.pz-game-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pz-game-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--pz-line);
+  border-radius: var(--pz-radius-box);
+  background: var(--pz-surface);
+  box-shadow: var(--pz-shadow-xs);
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background 150ms ease-out;
+}
+
+.pz-game-row:hover {
+  border-color: var(--pz-accent-line);
+  background: color-mix(in oklab, var(--pz-accent) 3%, var(--pz-surface));
+}
+
+.pz-game-row:focus-visible {
+  outline: none;
+  box-shadow: var(--pz-focus);
+}
+
+.pz-game-name {
+  display: block;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pz-game-players {
+  display: block;
+  color: var(--pz-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pz-row-arrow {
+  flex: none;
+}
+
+.pz-game-row .pz-chip {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  cursor: inherit;
+  white-space: nowrap;
+}
+
+.pz-chip-turn {
+  border-color: var(--pz-accent-line);
+  background: var(--pz-accent-soft);
+  color: var(--pz-accent);
+}
+.pz-chip-done {
+  color: var(--pz-soft-ink);
+}
+
+@media (max-width: 480px) {
+  .pz-game-row .pz-chip {
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pz-row-arrow {
+    display: none;
+  }
+}
+
+/* New table */
+
+.pz-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pz-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--pz-line);
+  border-radius: var(--pz-radius-box);
+  background: var(--pz-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background 150ms ease-out;
+}
+
+.pz-choice:hover {
+  border-color: var(--pz-field-hover);
+}
+
+.pz-choice-on,
+.pz-choice-on:hover {
+  border-color: var(--pz-accent);
+  background: var(--pz-accent-softer);
+  box-shadow: 0 0 0 1px var(--pz-accent);
+}
+
+
+/* The game screen takes the whole width. */
+.pz-wide {
+  max-width: 1120px;
+}
+
+/* Snails in the lists and seats */
+
+.pz-snail-icon {
+  width: 30px;
+  height: 22px;
+  flex: none;
+}
+.pz-snail-big {
+  width: 34px;
+  height: 26px;
+}
+.pz-snail-body {
+  fill: #e3cf9f;
+  stroke: #8a7350;
+  stroke-width: 1;
+}
+.pz-snail-stalk {
+  fill: none;
+  stroke: #8a7350;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.pz-snail-eye {
+  fill: #2b2b2b;
+}
+.pz-snail-shell {
+  stroke: color-mix(in oklab, currentColor 40%, #000);
+  stroke-width: 1;
+}
+.pz-snail-spiral {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.45);
+  stroke-width: 1.2;
+}
+.pz-hero-tile {
+  width: 52px;
+  height: 52px;
+}
+.pz-choice-number {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--pz-accent-soft);
+  color: var(--pz-accent);
+  font-weight: 700;
+  font-size: 17px;
+}
+
+/* Waiting room */
+
+.pz-seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.pz-seat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--pz-line);
+  border-radius: var(--pz-radius-field);
+  background: var(--pz-surface);
+  font-weight: 500;
+}
+.pz-seat-empty {
+  border-style: dashed;
+  color: var(--pz-muted);
+  font-weight: 400;
+}
+
+/* Game */
+
+.pz-game {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pz-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 6px;
+}
+.pz-team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--pz-line);
+  border-radius: var(--pz-radius-field);
+  background: var(--pz-surface);
+  font-size: 13px;
+}
+.pz-team-up {
+  border-color: var(--pz-accent);
+  box-shadow: 0 0 0 1px var(--pz-accent);
+}
+.pz-team-gone {
+  opacity: 0.5;
+}
+.pz-team-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  max-width: 40%;
+}
+.pz-team-bar {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--pz-raised);
+}
+.pz-team-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 400ms ease-out;
+}
+.pz-team-hp {
+  min-width: 2.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--pz-muted);
+}
+
+.pz-stage-wrap {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--pz-line);
+  border-radius: var(--pz-radius-box);
+  background: #cfe6fb;
+  box-shadow: var(--pz-shadow-sm);
+}
+.pz-stage {
+  width: 100%;
+  height: min(62vh, 560px);
+  min-height: 260px;
+}
+.pz-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pz-hud {
+  position: absolute;
+  inset: 8px 8px auto 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  font-size: 13px;
+}
+.pz-hud > * {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.85);
+  color: #1f2937;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.pz-hud-turn {
+  border-left: 4px solid var(--team);
+  font-weight: 600;
+}
+.pz-hud .pz-muted {
+  color: #6b7280;
+}
+.pz-wind {
+  display: inline-flex;
+  gap: 6px;
+}
+.pz-wind-arrows {
+  color: #0369a1;
+  letter-spacing: -2px;
+}
+.pz-clock {
+  margin-left: auto;
+  min-width: 2.6em;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pz-clock-low {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.pz-result {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 32px);
+  padding: 18px 26px;
+  border-radius: var(--pz-radius-box);
+  background: rgb(255 255 255 / 0.92);
+  color: #1f2937;
+  box-shadow: var(--pz-shadow-xl);
+  text-align: center;
+  font-size: 18px;
+}
+.pz-result .pz-hint {
+  color: #4b5563;
+}
+.pz-result-icon {
+  color: #d97706;
+}
+
+/* The viewer's own turn: weapons and the buttons for a phone */
+
+.pz-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--pz-accent-line);
+  border-radius: var(--pz-radius-box);
+  background: var(--pz-accent-softer);
+}
+.pz-weapons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pz-weapon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--pz-line);
+  border-radius: 999px;
+  background: var(--pz-surface);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pz-weapon:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pz-weapon-on {
+  border-color: var(--pz-accent);
+  background: var(--pz-accent);
+  color: var(--pz-on-accent);
+}
+.pz-ammo {
+  min-width: 1.2em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.08);
+  font-size: 12px;
+  text-align: center;
+}
+.pz-weapon-on .pz-ammo {
+  background: rgb(255 255 255 / 0.25);
+}
+.pz-weapon-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+.pz-fuse {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pz-charge {
+  width: 160px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--pz-raised);
+}
+.pz-charge > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #facc15, #ef4444);
+}
+.pz-pads {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pz-pad-group {
+  display: flex;
+  gap: 8px;
+}
+.pz-pad {
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--pz-field-line);
+  border-radius: 16px;
+  background: var(--pz-surface);
+  font-size: 18px;
+  font-weight: 600;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pz-pad:active {
+  background: var(--pz-accent-soft);
+}
+.pz-pad-wide {
+  font-size: 15px;
+}
+.pz-pad-fire {
+  min-width: 96px;
+  border-color: #dc2626;
+  background: #ef4444;
+  color: #fff;
+  font-size: 16px;
+}
+.pz-pad-fire:active {
+  background: #b91c1c;
+}
+.pz-keys {
+  margin: 0;
+}
+/* The keyboard hint only where there is likely a keyboard; the pads always,
+   since not every touch screen says so. */
+@media (hover: none) {
+  .pz-keys {
+    display: none;
+  }
+}
+
+/* A phone: a lower map, weapons in one row that scrolls, and the pads in reach. */
+@media (max-width: 640px) {
+  .pz-main:has(.pz-game) {
+    padding: 8px 8px 96px;
+  }
+  .pz-teams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pz-team {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  .pz-team .pz-snail-icon {
+    width: 22px;
+    height: 16px;
+  }
+  .pz-stage {
+    height: 44vh;
+    min-height: 220px;
+  }
+  .pz-hud {
+    inset: 6px 6px auto 6px;
+    font-size: 12px;
+  }
+  .pz-controls {
+    padding: 8px;
+    gap: 6px;
+  }
+  .pz-weapons {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .pz-weapon {
+    flex: none;
+    padding: 6px 10px;
+  }
+  .pz-weapon-row {
+    min-height: 24px;
+  }
+  .pz-pads {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pz-pad {
+    flex: 1;
+    min-width: 0;
+    height: 50px;
+  }
+  .pz-pad-wide,
+  .pz-pad-fire {
+    flex: 1.6;
+  }
+}
+
+.pz-help ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 18px;
+  list-style: disc;
+}
+.pz-help p + p,
+.pz-help ul + p,
+.pz-help p + ul {
+  margin-top: 10px;
+}
